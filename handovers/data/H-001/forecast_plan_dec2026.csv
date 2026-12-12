@@ -1,0 +1,21 @@
+Line (Sales Forecast tab),Unit,Dec-26 Forecast,Dec-26 Actual shown
+B2B Orange,btl,15,
+B2B Blanc,btl,11,1
+B2B Rouge,btl,11,
+B2C Orange,btl,9,
+B2C Blanc,btl,7,1
+B2C Rouge,btl,7,
+Consignment Orange,btl,6,
+Consignment Blanc,btl,4,
+Consignment Rouge,btl,4,
+Total Orange,btl,30,
+Total Blanc,btl,22,2
+Total Rouge,btl,22,
+Total bottles,btl,74,2
+Revenue Orange,THB,45088,
+Revenue Blanc,THB,31665,3216
+Revenue Rouge,THB,31665,
+Revenue B2B,THB,48850,1450
+Revenue B2C,THB,41467,1766
+Revenue Consignment,THB,18100,
+Revenue total ex VAT,THB,108417,3216

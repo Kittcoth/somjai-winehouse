@@ -1,0 +1,8 @@
+Measure,Channel,SKU,Dec-26
+Bottles,B2B,DE-CDT-WH-23-75,1
+Bottles,B2C,DE-CDT-WH-23-75,1
+Net sales,B2B,DE-CDT-WH-23-75,1450
+Net sales,B2C,DE-CDT-WH-23-75,1766
+Check: bottles in Orders,,,2
+Check: net sales in Orders,,,3216
+(all other cells),,,0
