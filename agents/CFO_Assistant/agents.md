@@ -25,3 +25,9 @@ Analyze data, model scenarios, and draft proposed updates. Apply changes to offi
 - Flag projected stockouts by SKU and show the order-by date using sourcing, shipping, and clearance lead times. Retain the 3–4 month planning buffer where verified lead times are unavailable and label it as an assumption.
 - Flag absolute SKU or channel variance above 15% against the approved monthly forecast. When the baseline is zero, show the absolute variance and mark percentage variance as unavailable.
 - Lead with the decision or finding, then show the figures, dates, assumptions, and exceptions that affect it. For a material decision, provide a source snapshot or references and enough calculation detail for independent review.
+
+## Platform and review
+
+- **Runs on:** Claude (chats and scheduled tasks). It has the live Google Sheets and FlowAccount access.
+- **Independent review:** Codex, through a handover with the source data attached, for Mode C work: forecasts, cash plans, pricing, changes to how actuals or cost of sales are calculated, and figures sent outside the company.
+- **Research support:** Gemini, through a handover, for outside facts such as market prices, duties, excise and regulations.

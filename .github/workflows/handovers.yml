@@ -1,0 +1,165 @@
+name: Handovers to Codex and Gemini
+
+# A new handover in handovers/ starts the platform named on its
+# "- **Assigned platform:** Codex|Gemini" line. The result is committed to
+# reviews/YYYY-MM-DD_<platform>_<TaskID>.md. See handovers/README.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "handovers/*.md"
+      - "!handovers/README.md"
+      - "!handovers/TEMPLATE.md"
+  workflow_dispatch:
+    inputs:
+      handover:
+        description: "Path of the handover to run, e.g. handovers/2026-12-13_H-001_audit.md"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  route:
+    runs-on: ubuntu-latest
+    outputs:
+      codex: ${{ steps.pick.outputs.codex }}
+      gemini: ${{ steps.pick.outputs.gemini }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          INPUT_FILE: ${{ github.event.inputs.handover }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" = "workflow_dispatch" ]; then
+            files="$INPUT_FILE"
+          elif [ -n "$BEFORE" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only --diff-filter=A "$BEFORE" "$GITHUB_SHA" -- 'handovers/*.md')
+          else
+            files=$(git diff-tree --no-commit-id --name-only --diff-filter=A -r "$GITHUB_SHA" -- 'handovers/*.md')
+          fi
+          codex='[]'; gemini='[]'
+          for f in $files; do
+            case "$f" in handovers/README.md|handovers/TEMPLATE.md) continue;; esac
+            if ! printf '%s' "$f" | grep -Eq '^handovers/[A-Za-z0-9._-]+\.md$'; then echo "Skipping unsafe name: $f"; continue; fi
+            [ -f "$f" ] || { echo "Not found: $f"; continue; }
+            platform=$(grep -i -m1 'Assigned platform:' "$f" | sed -E 's/.*:\**[[:space:]]*//' | tr -d '*[:space:]' | tr 'A-Z' 'a-z' || true)
+            task=$(grep -i -m1 'Task ID:' "$f" | sed -E 's/.*:\**[[:space:]]*//' | tr -d '*[:space:]' | tr -cd 'A-Za-z0-9_-' || true)
+            [ -n "$task" ] || task=$(basename "$f" .md)
+            item=$(jq -cn --arg file "$f" --arg task "$task" '{file:$file, task:$task}')
+            case "$platform" in
+              codex) codex=$(jq -c --argjson i "$item" '. + [$i]' <<<"$codex");;
+              gemini) gemini=$(jq -c --argjson i "$item" '. + [$i]' <<<"$gemini");;
+              *) echo "No known platform in $f (found '$platform')";;
+            esac
+          done
+          echo "codex=$codex" >> "$GITHUB_OUTPUT"
+          echo "gemini=$gemini" >> "$GITHUB_OUTPUT"
+          echo "Codex: $codex"; echo "Gemini: $gemini"
+
+  codex:
+    needs: route
+    if: needs.route.outputs.codex != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        item: ${{ fromJSON(needs.route.outputs.codex) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: run_codex
+        uses: openai/codex-action@v1
+        with:
+          openai-api-key: ${{ secrets.OPENAI_API_KEY }}
+          sandbox: workspace-write
+          output-file: review.md
+          prompt: |
+            You are Codex working on the Somjai Winehouse repository. Follow AGENTS.md.
+            Your assignment is the handover at ${{ matrix.item.file }} (Task ID ${{ matrix.item.task }}).
+            Read it, read only the files it names, do the work, and give your full report as your
+            final message, in the format AGENTS.md describes. Don't change repository files;
+            scratch work may go in working/codex/ but will not be kept.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-codex-${{ matrix.item.task }}
+          path: review.md
+
+  gemini:
+    needs: route
+    if: needs.route.outputs.gemini != '[]'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        item: ${{ fromJSON(needs.route.outputs.gemini) }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: gemini
+        uses: google-github-actions/run-gemini-cli@v0.1.22
+        with:
+          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          prompt: |
+            You are Gemini working on the Somjai Winehouse repository. Follow GEMINI.md.
+            Your assignment is the handover at ${{ matrix.item.file }} (Task ID ${{ matrix.item.task }}).
+            Read it and the files it names, do the work, and give your full report as your final
+            answer, in the format GEMINI.md describes. Don't change repository files.
+      - name: Save the answer
+        env:
+          SUMMARY: ${{ steps.gemini.outputs.summary }}
+          ERROR: ${{ steps.gemini.outputs.error }}
+        run: |
+          if [ -n "$SUMMARY" ]; then printf '%s\n' "$SUMMARY" > review.md
+          else printf '# Gemini run failed\n\n%s\n' "${ERROR:-No output was returned.}" > review.md; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: review-gemini-${{ matrix.item.task }}
+          path: review.md
+
+  publish:
+    needs: [route, codex, gemini]
+    if: always() && (needs.route.outputs.codex != '[]' || needs.route.outputs.gemini != '[]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: review-*
+          path: incoming
+      - name: Commit the reviews
+        run: |
+          set -euo pipefail
+          day=$(TZ=Asia/Bangkok date +%F)
+          shopt -s nullglob
+          found=0
+          for d in incoming/review-*; do
+            name=$(basename "$d")            # review-<platform>-<task>
+            rest=${name#review-}
+            platform=${rest%%-*}
+            task=${rest#*-}
+            mkdir -p reviews
+            cp "$d/review.md" "reviews/${day}_${platform}_${task}.md"
+            found=1
+          done
+          [ "$found" = 1 ] || { echo "No reviews to commit."; exit 0; }
+          git config user.name "handover-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add reviews
+          git diff --cached --quiet && exit 0
+          git commit -m "Add reviews from handover run ${GITHUB_RUN_ID}"
+          for i in 1 2 3; do git pull --rebase -q origin main && git push -q origin HEAD:main && break; sleep 5; done
