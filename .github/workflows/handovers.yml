@@ -110,27 +110,15 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - id: gemini
-        uses: google-github-actions/run-gemini-cli@v0.1.22
+      - name: Run Gemini on the handover
         timeout-minutes: 15
         env:
-          GEMINI_CLI_TRUST_WORKSPACE: "true"
-        with:
-          gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
-          gemini_debug: "true"
-          prompt: |
-            You are Gemini working on the Somjai Winehouse repository. Follow GEMINI.md.
-            Your assignment is the handover at ${{ matrix.item.file }} (Task ID ${{ matrix.item.task }}).
-            Read it and the files it names, do the work, and give your full report as your final
-            answer, in the format GEMINI.md describes. Don't change repository files.
-      - name: Save the answer
-        if: always()
-        env:
-          SUMMARY: ${{ steps.gemini.outputs.summary }}
-          ERROR: ${{ steps.gemini.outputs.error }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          HANDOVER: ${{ matrix.item.file }}
+          TASK: ${{ matrix.item.task }}
         run: |
-          if [ -n "$SUMMARY" ]; then printf '%s\n' "$SUMMARY" > review.md
-          else printf '# Gemini run failed\n\n%s\n' "${ERROR:-No output was returned.}" > review.md; fi
+          python3 .github/scripts/gemini_handover.py "$HANDOVER" "$TASK" review.md \
+            || { code=$?; [ -s review.md ] || printf '# Gemini run failed\n\nSee the GitHub Actions log for run %s.\n' "$GITHUB_RUN_ID" > review.md; exit $code; }
       - if: always()
         uses: actions/upload-artifact@v4
         with:
