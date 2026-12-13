@@ -112,23 +112,27 @@ jobs:
           persist-credentials: false
       - id: gemini
         uses: google-github-actions/run-gemini-cli@v0.1.22
+        timeout-minutes: 15
         env:
           GEMINI_CLI_TRUST_WORKSPACE: "true"
         with:
           gemini_api_key: ${{ secrets.GEMINI_API_KEY }}
+          gemini_debug: "true"
           prompt: |
             You are Gemini working on the Somjai Winehouse repository. Follow GEMINI.md.
             Your assignment is the handover at ${{ matrix.item.file }} (Task ID ${{ matrix.item.task }}).
             Read it and the files it names, do the work, and give your full report as your final
             answer, in the format GEMINI.md describes. Don't change repository files.
       - name: Save the answer
+        if: always()
         env:
           SUMMARY: ${{ steps.gemini.outputs.summary }}
           ERROR: ${{ steps.gemini.outputs.error }}
         run: |
           if [ -n "$SUMMARY" ]; then printf '%s\n' "$SUMMARY" > review.md
           else printf '# Gemini run failed\n\n%s\n' "${ERROR:-No output was returned.}" > review.md; fi
-      - uses: actions/upload-artifact@v4
+      - if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: review-gemini-${{ matrix.item.task }}
           path: review.md
