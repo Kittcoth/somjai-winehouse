@@ -77,8 +77,8 @@ The 14 proposals from 13 Dec and the 7 from 18 Dec still stand. Changes and addi
 **Tasks tab**
 1. T-002: add to Next action "Pay by Wed 30 Dec — 31 Dec and 1 Jan are public holidays" *(assumption)*.
 2. T-023: due date Mon 21 Dec 2026 (repeat of 18 Dec proposal), or Done if access is already allowed.
-3. New T-017 "Refresh FA Data and month-end prep for Dec 2026 close", Compliance & finance, due Mon 21 Dec 2026 for the refresh, owner to name. (T-012 Nov close still has no due date: propose 31 Dec 2026.)
-4. New T-019 "Get Lot 2 shipping confirmation and ETA", Import lots, due Wed 30 Dec 2026, owner to name (ties to R-03 trigger).
+3. New T-024 "Refresh FA Data and month-end prep for Dec 2026 close", Compliance & finance, due Mon 21 Dec 2026 for the refresh, owner to name. (T-012 Nov close still has no due date: propose 31 Dec 2026.)
+4. New T-025 "Get Lot 2 shipping confirmation and ETA", Import lots, due Wed 30 Dec 2026, owner to name (ties to R-03 trigger).
 
 **Decisions tab**
 5. Q-001: set Needed by = 31 Dec 2026.
